@@ -1,135 +1,68 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dinossauros: Última Fuga — Online</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#101713;color:#fff;font-family:Arial,sans-serif;overflow:hidden}#game{position:relative;width:100vw;height:100vh}canvas{width:100%;height:100%;display:block;cursor:crosshair}
-#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.panel{background:#0b140edb;border:1px solid #8da77a55;border-radius:10px;padding:10px 14px}.label{font-size:11px;letter-spacing:2px;color:#b8d88a}.value{font-size:22px;font-weight:bold;margin-top:4px}#healthBox{width:180px}#healthBar{height:8px;background:#344033;border-radius:8px;margin-top:7px;overflow:hidden}#healthFill{height:100%;width:100%;background:#8ed45d}
-#message{position:absolute;top:95px;left:50%;transform:translateX(-50%);background:#101b14dd;padding:9px 14px;border-radius:8px;font-size:13px;text-align:center;max-width:90%}
-#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#050b08eF;padding:16px;z-index:5}#overlay.hidden{display:none}#menu{width:min(480px,100%);background:linear-gradient(145deg,#203328,#0c1711);border:1px solid #8da77a77;border-radius:18px;padding:28px;text-align:center}#menu h1{font-size:clamp(30px,6vw,48px);margin:10px 0;color:#f1f0d9}#menu h1 span{color:#c3e58d}#menu p{color:#c0cbbf;line-height:1.5;font-size:14px}input{width:100%;padding:12px;margin:5px 0;border:1px solid #627b58;border-radius:8px;background:#101b14;color:white;text-align:center;font-size:16px}button{border:0;border-radius:8px;padding:13px 16px;background:#a8d26e;color:#14220f;font-weight:bold;cursor:pointer;font-size:14px}button.secondary{background:#344a38;color:white}#menu button{width:100%;margin-top:8px}#status{font-size:13px;color:#c3e58d;margin-top:12px;overflow-wrap:anywhere}.controls{font-size:12px;color:#c0cbbf;margin:15px 0;line-height:1.8}#pause{position:absolute;bottom:14px;right:14px;background:#101b14dd;color:white;border:1px solid #ffffff44}
-#mobile{display:none;position:absolute;bottom:16px;left:14px;right:14px;justify-content:space-between;align-items:end;pointer-events:none}.pad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;pointer-events:auto}.pad button,#fire{background:#17251ddd;color:white;border:1px solid #ffffff55;padding:0;font-size:20px;touch-action:none}#fire{width:72px;height:72px;border-radius:50%;background:#743c30dd;font-size:28px;pointer-events:auto;touch-action:none}
-@media(max-width:700px),(pointer:coarse){#mobile{display:flex}#pause{display:none}.panel{padding:8px}.label{font-size:9px;letter-spacing:1px}.value{font-size:17px}#healthBox{width:135px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dinossauros: Última Fuga — 3D</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Import Map do Three.js -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-<div id="game">
-<canvas id="canvas"></canvas>
-<div id="hud">
- <div class="panel"><div class="label">SOBREVIVÊNCIA</div><div class="value" id="time">00:00</div></div>
- <div class="panel" id="healthBox"><div class="label">BLINDAGEM</div><div class="value" id="healthText">100%</div><div id="healthBar"><div id="healthFill"></div></div></div>
- <div class="panel"><div class="label">ELIMINADOS</div><div class="value" id="kills">0</div></div>
-</div>
-<div id="message">Fuja dos dinossauros e sobreviva!</div>
-<div id="mobile">
- <div class="pad"><span></span><button data-key="w">▲</button><span></span><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><span></span><span></span><span></span></div>
- <button id="fire">✹</button>
-</div>
-<button id="pause">Ⅱ Pausar</button>
-<div id="overlay"><div id="menu">
- <div class="label">OPERAÇÃO PRÉ-HISTÓRICA</div>
- <h1>DINOSSAUROS:<br><span>ÚLTIMA FUGA</span></h1>
- <p>Sobreviva à ilha com seu tanque. Crie uma sala online ou entre usando o PIN de um amigo.</p>
- <input id="name" maxlength="16" placeholder="Seu nome (opcional)">
- <button id="create">CRIAR SALA ONLINE</button>
- <input id="pin" maxlength="6" inputmode="numeric" placeholder="PIN da sala (6 dígitos)">
- <button id="join">ENTRAR NA SALA</button>
- <button class="secondary" id="solo">JOGAR OFFLINE</button>
- <div class="controls">WASD / setas: mover · Mouse: mirar · Clique / Espaço: atirar<br>Online: compartilha tanques, disparos e estado da partida.</div>
- <div id="status">Configure o Firebase no código para ativar o modo online.</div>
-</div></div>
-</div>
-<!-- Firebase SDK. O modo offline funciona sem configurar Firebase. -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script>
-/*
-  CONFIGURAÇÃO ONLINE:
-  1) Crie projeto em https://console.firebase.google.com
-  2) Ative Authentication > Sign-in method > Anonymous.
-  3) Crie Realtime Database.
-  4) Cole os dados do app web abaixo.
-  5) Hospede este HTML em um site HTTPS para jogar entre dispositivos.
-  Regras iniciais de protótipo (não adequadas para produção):
-  { "rules": { "rooms": { "$room": { ".read": "auth != null", ".write": "auth != null" } } } }
-*/
-const firebaseConfig = {
-  apiKey: "AIzaSyBIcXeL30VzG--PhMwZpOTvpwLTZBbdJog",
-  authDomain: "dinossauros-multiplayer.firebaseapp.com",
-  // No Firebase Console: Realtime Database > copie a URL exibida no topo.
-  databaseURL: "https://dinossauros-multiplayer-default-rtdb.firebaseio.com/",
-  projectId: "dinossauros-multiplayer",
-  storageBucket: "dinossauros-multiplayer.firebasestorage.app",
-  messagingSenderId: "704545618038",
-  appId: "1:704545618038:web:7d7590d43f0a8e7b4a8757"
-};
-let db=null, auth=null, online=false, roomPin=null, uid=null, isHost=false;
-let playersRef=null, stateRef=null, playerRef=null, listeners=[];
-let lastNet=0, lastState=0, netPlayers={}, sharedShots=[], onlineState=null;
-function firebaseReady(){return firebaseConfig.apiKey!=="COLE_SUA_API_KEY" && firebaseConfig.projectId!=="SEU_PROJETO" && firebaseConfig.databaseURL!=="COLE_AQUI_A_URL_DO_REALTIME_DATABASE";}
-function status(t){$("status").textContent=t}
-const $=id=>document.getElementById(id);
-const canvas=$("canvas"),ctx=canvas.getContext("2d");
-let W=innerWidth,H=innerHeight,dpr=1;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
-addEventListener("resize",resize);resize();
-const world={w:3000,h:3000},cam={x:0,y:0};
-const tank={x:1500,y:1500,a:0,hp:100,cd:0,inv:0,recoil:0};
-const keys={},dinos=[],shots=[],particles=[],trees=[],rocks=[];
-let running=false,paused=false,ended=false,elapsed=0,score=0,spawn=1,shake=0,mouse={x:W/2+100,y:H/2,down:false};
-function rand(a,b){return a+Math.random()*(b-a)}
-function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-function timeFmt(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0")}
-function initWorld(){for(let i=0;i<230;i++)trees.push({x:rand(30,world.w-30),y:rand(30,world.h-30),r:rand(15,30),c:Math.floor(rand(0,4))});for(let i=0;i<90;i++)rocks.push({x:rand(30,world.w-30),y:rand(30,world.h-30),r:rand(10,22)})}
-function reset(){tank.x=world.w/2;tank.y=world.h/2;tank.a=0;tank.hp=100;tank.cd=0;tank.inv=0;dinos.length=shots.length=particles.length=0;elapsed=score=0;spawn=1;running=true;paused=ended=false;$("overlay").classList.add("hidden");$("pause").textContent="Ⅱ Pausar";$("message").textContent=online?"Sala "+roomPin+" · coop online":"Sobreviva. Os dinossauros estão vindo!";if(online&&isHost)publishState(true)}
-function finish(){running=false;ended=true;if(online&&isHost)publishState(true);$("menu").innerHTML='<div class="label">MISSÃO ENCERRADA</div><h1><span>FIM DE JOGO</span></h1><p>Sobreviveu por '+timeFmt(elapsed)+' e eliminou '+score+' dinossauros.</p><button id="again">JOGAR NOVAMENTE</button><button class="secondary" id="back">MENU</button>'; $("overlay").classList.remove("hidden");$("again").onclick=reset;$("back").onclick=()=>location.reload()}
-function spawnDino(){let a=rand(0,Math.PI*2),r=rand(500,800),type=Math.random()<.62?"raptor":"rex";dinos.push({id:Math.random().toString(36).slice(2),x:clamp(tank.x+Math.cos(a)*r,40,world.w-40),y:clamp(tank.y+Math.sin(a)*r,40,world.h-40),a:0,r:type==="rex"?31:19,hp:type==="rex"?6:2,s:type==="rex"?76:112,damage:type==="rex"?16:8,hit:0,cd:0,type})}
-function burst(x,y,color,n=10){for(let i=0;i<n;i++){let a=rand(0,6.28),s=rand(40,210);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:rand(.2,.65),max:.65,r:rand(2,7),color})}}
-function fire(){if(!running||paused||tank.cd>0)return;tank.cd=.27;tank.recoil=7;let a=tank.a;shots.push({x:tank.x+Math.cos(a)*46,y:tank.y+Math.sin(a)*46,vx:Math.cos(a)*760,vy:Math.sin(a)*760,l:1.1,damage:2,enemy:false,id:Math.random().toString(36).slice(2),owner:uid});burst(tank.x+Math.cos(a)*45,tank.y+Math.sin(a)*45,"#ffd98a",4);if(online)sendShot(shots[shots.length-1])}
-function update(dt){
- if(!online||isHost){elapsed+=dt;spawn-=dt;if(spawn<=0&&dinos.length<Math.min(24,5+Math.floor(elapsed/14))){spawnDino();spawn=Math.max(.4,1.8-elapsed/180)}}
- tank.cd=Math.max(0,tank.cd-dt);tank.inv=Math.max(0,tank.inv-dt);tank.recoil=Math.max(0,tank.recoil-dt*40);
- let dx=0,dy=0;if(keys.w||keys.arrowup)dy--;if(keys.s||keys.arrowdown)dy++;if(keys.a||keys.arrowleft)dx--;if(keys.d||keys.arrowright)dx++;
- if(dx||dy){let l=Math.hypot(dx,dy);tank.x+=dx/l*225*dt;tank.y+=dy/l*225*dt}
- tank.x=clamp(tank.x,30,world.w-30);tank.y=clamp(tank.y,30,world.h-30);
- tank.a=Math.atan2(mouse.y-(tank.y-cam.y),mouse.x-(tank.x-cam.x));if(mouse.down||keys[" "])fire();
- if(!online||isHost){
-  for(const d of dinos){let a=Math.atan2(tank.y-d.y,tank.x-d.x),dd=dist(d,tank);d.a=a;d.hit=Math.max(0,d.hit-dt*4);d.cd=Math.max(0,d.cd-dt);if(dd>d.r+24){d.x+=Math.cos(a)*d.s*dt;d.y+=Math.sin(a)*d.s*dt}else if(d.cd<=0){d.cd=.8;if(tank.inv<=0){tank.hp-=d.damage;tank.inv=.45;shake=8;burst(tank.x,tank.y,"#e66b45",7);if(tank.hp<=0){tank.hp=0;finish();return}}}}
-  for(let i=shots.length-1;i>=0;i--){let b=shots[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt;if(b.l<=0){shots.splice(i,1);continue}if(b.enemy){if(dist(b,tank)<28){if(tank.inv<=0)tank.hp-=8;shots.splice(i,1)}continue}let hit=-1;for(let j=0;j<dinos.length;j++)if(dist(b,dinos[j])<dinos[j].r+5){hit=j;break}if(hit>=0){let d=dinos[hit];d.hp-=b.damage;d.hit=1;burst(b.x,b.y,"#ffd18a",4);shots.splice(i,1);if(d.hp<=0){burst(d.x,d.y,"#b77d54",16);dinos.splice(hit,1);score++}}}
- }else{
-  for(let i=shots.length-1;i>=0;i--){let b=shots[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt;if(b.l<=0)shots.splice(i,1)}
- }
- for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.95;p.vy*=.95;p.l-=dt;if(p.l<=0)particles.splice(i,1)}
- cam.x=clamp(tank.x-W/2,0,world.w-W);cam.y=clamp(tank.y-H/2,0,world.h-H);
- shake=Math.max(0,shake-dt*20);
- $("time").textContent=timeFmt(elapsed);$("kills").textContent=score;$("healthText").textContent=Math.ceil(tank.hp)+"%";$("healthFill").style.width=tank.hp+"%";
- if(online&&isHost&&tank.hp<=0)finish();
-}
-function ground(){ctx.fillStyle="#334b2d";ctx.fillRect(0,0,world.w,world.h);for(let i=0;i<150;i++){let x=(i*197)%world.w,y=(i*317)%world.h;ctx.fillStyle="#435b35";ctx.globalAlpha=.2;ctx.fillRect(x,y,100,80)}ctx.globalAlpha=1;ctx.strokeStyle="#786b49";ctx.lineWidth=65;ctx.beginPath();ctx.moveTo(0,900);ctx.bezierCurveTo(800,700,1000,1500,1800,1200);ctx.bezierCurveTo(2300,1000,2600,1800,3000,1500);ctx.stroke()}
-function drawTank(t,remote=false){ctx.save();ctx.translate(t.x,t.y);ctx.rotate(t.a||0);ctx.fillStyle="#202c26";ctx.fillRect(-31,-25,62,12);ctx.fillRect(-31,13,62,12);ctx.fillStyle=remote?"#4c7a9a":"#687d4d";ctx.strokeStyle=remote?"#b3d9ee":"#a1b77c";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-24,-19,48,38,7);ctx.fill();ctx.stroke();ctx.fillStyle="#394632";ctx.fillRect(0,-6,43-(t.recoil||0),12);ctx.fillStyle=remote?"#3d6582":"#4d603b";ctx.beginPath();ctx.roundRect(-17,-16,34,32,7);ctx.fill();ctx.fillStyle="#a0b27c";ctx.fillRect(26,-4,15,8);ctx.restore()}
-function drawDino(d){ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.a||0);ctx.fillStyle=d.hit>0?"#fff0c9":(d.type==="rex"?"#9c6348":"#c3a16a");ctx.beginPath();ctx.moveTo(-d.r*.5,-d.r*.5);ctx.lineTo(-d.r*1.9,0);ctx.lineTo(-d.r*.5,d.r*.5);ctx.closePath();ctx.fill();ctx.beginPath();ctx.ellipse(0,0,d.r*1.2,d.r*.8,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(d.r*.8,0,d.r*.65,d.r*.55,0,0,Math.PI*2);ctx.fill();ctx.fillStyle="#f9e65d";ctx.beginPath();ctx.arc(d.r*.95,-d.r*.2,3,0,Math.PI*2);ctx.fill();ctx.restore()}
-function draw(){ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-cam.x+(shake?rand(-shake,shake):0),-cam.y+(shake?rand(-shake,shake):0));ground();for(const r of rocks){ctx.fillStyle="#657267";ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.7,.3,0,Math.PI*2);ctx.fill()}for(const d of dinos)drawDino(d);for(const b of shots){ctx.fillStyle=b.enemy?"#b6ee72":"#ffda8b";ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill()}for(const p of particles){ctx.globalAlpha=Math.max(0,p.l/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;drawTank(tank);for(const id in netPlayers){const p=netPlayers[id];if(p&&id!==uid)drawTank({x:p.x,y:p.y,a:p.a||0},true)}for(const t of trees){ctx.fillStyle="#17251a77";ctx.beginPath();ctx.ellipse(t.x+6,t.y+8,t.r*1.1,t.r*.7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=["#294a2c","#365b31","#456a36","#28442a"][t.c];ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fill();ctx.fillStyle="#547c42";ctx.beginPath();ctx.arc(t.x-t.r*.25,t.y-t.r*.3,t.r*.5,0,Math.PI*2);ctx.fill()}ctx.restore()}
-function loop(ts){let dt=Math.min((ts-(loop.last||ts))/1000,.04);loop.last=ts;if(running&&!paused)update(dt);draw();requestAnimationFrame(loop)}
-function publishState(force=false){if(!online||!isHost||!stateRef)return;const now=Date.now();if(!force&&now-lastState<180)return;lastState=now;stateRef.set({elapsed,score,dinos:dinos.map(d=>({...d})),shots:shots.map(b=>({...b})),tank:{x:tank.x,y:tank.y,a:tank.a,hp:tank.hp},running,updatedAt:now}).catch(e=>console.warn(e))}
-async function sendShot(b){if(!online||!stateRef)return;try{await stateRef.child("events").push({x:b.x,y:b.y,vx:b.vx,vy:b.vy,l:b.l,damage:b.damage,owner:uid,createdAt:Date.now()})}catch(e){console.warn(e)}}
-async function connect(){if(!firebaseReady())throw Error("Antes, cole sua configuração do Firebase no início do código.");if(!auth) {firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.database()}if(!auth.currentUser)await auth.signInAnonymously();uid=auth.currentUser.uid}
-async function createRoom(){await connect();let pin,ref,snap;do{pin=String(Math.floor(100000+Math.random()*900000));ref=db.ref("rooms/"+pin);snap=await ref.once("value")}while(snap.exists());roomPin=pin;isHost=true;await ref.set({host:uid,createdAt:Date.now(),status:"waiting"});await enterRoom(pin)}
-async function enterRoom(pin){const ref=db.ref("rooms/"+pin),snap=await ref.once("value");if(!snap.exists())throw Error("Sala não encontrada.");roomPin=pin;isHost=snap.val().host===uid;playersRef=ref.child("players");stateRef=ref.child("state");playerRef=playersRef.child(uid);await playerRef.set({name:$("name").value.trim()||"Jogador",x:tank.x,y:tank.y,a:0});playerRef.onDisconnect().remove();playersRef.on("value",s=>{netPlayers=s.val()||{};});if(!isHost){stateRef.on("value",s=>{const v=s.val();if(!v)return;onlineState=v;elapsed=v.elapsed||0;score=v.score||0;if(Array.isArray(v.dinos)){dinos.length=0;v.dinos.forEach(d=>d&&dinos.push(d))}if(Array.isArray(v.shots)){shots.length=0;v.shots.forEach(b=>b&&shots.push(b))}if(v.tank&&v.tank.hp!==undefined)tank.hp=v.tank.hp;running=!!v.running})}else{stateRef.on("value",s=>{const v=s.val();if(v&&v.events){const ev=v.events;for(const k in ev){if(!window._seenEvents)window._seenEvents={};if(window._seenEvents[k])continue;window._seenEvents[k]=true;const b=ev[k];if(b.owner!==uid)shots.push({...b,enemy:false,id:k})}}})}online=true;status("Conectado! PIN da sala: "+pin+" · "+(isHost?"Você é anfitrião":"Você entrou"));$("message").textContent="Sala "+pin+" · "+(isHost?"Anfitrião":"Cooperativo");$("overlay").classList.add("hidden");reset();if(isHost)publishState(true)}
-$("create").onclick=async()=>{try{status("Criando sala...");await createRoom()}catch(e){status(e.message)}};
-$("join").onclick=async()=>{const p=$("pin").value.trim();if(!/^\d{6}$/.test(p)){status("Digite um PIN de 6 dígitos.");return}try{status("Entrando...");await connect();await enterRoom(p)}catch(e){status(e.message)}};
-$("solo").onclick=()=>{online=false;roomPin=null;reset()};
-$("pause").onclick=()=>{if(running){paused=!paused;$("pause").textContent=paused?"▶ Continuar":"Ⅱ Pausar"}};
-addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(e.key===" "||e.key.startsWith("Arrow"))e.preventDefault()});
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-canvas.addEventListener("mousemove",e=>{const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top});
-canvas.addEventListener("mousedown",e=>{if(e.button===0)mouse.down=true});addEventListener("mouseup",()=>mouse.down=false);canvas.addEventListener("contextmenu",e=>e.preventDefault());
-document.querySelectorAll("[data-key]").forEach(b=>{let k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;b.setPointerCapture(e.pointerId)});["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-$("fire").addEventListener("pointerdown",e=>{e.preventDefault();mouse.down=true});["pointerup","pointercancel","lostpointercapture"].forEach(ev=>$("fire").addEventListener(ev,()=>mouse.down=false));
-initWorld();requestAnimationFrame(loop);
-setInterval(()=>{if(online&&running&&!paused&&playerRef)playerRef.update({x:tank.x,y:tank.y,a:tank.a,hp:tank.hp,updatedAt:Date.now()}).catch(()=>{});if(online&&isHost&&running&&!paused)publishState()},180);
-</script>
+  <div id="game">
+    <div id="canvas-container"></div>
+
+    <div id="hud">
+      <div class="panel"><div class="label">SOBREVIVÊNCIA</div><div class="value" id="time">00:00</div></div>
+      <div class="panel" id="healthBox">
+        <div class="label">BLINDAGEM</div>
+        <div class="value" id="healthText">100%</div>
+        <div id="healthBar"><div id="healthFill"></div></div>
+      </div>
+      <div class="panel"><div class="label">ELIMINADOS</div><div class="value" id="kills">0</div></div>
+    </div>
+
+    <div id="message">Fuja dos dinossauros e sobreviva!</div>
+
+    <div id="mobile">
+      <div class="pad">
+        <span></span><button data-key="w">▲</button><span></span>
+        <button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
+        <span></span><span></span><span></span>
+      </div>
+      <button id="fire">✹</button>
+    </div>
+
+    <button id="pause">Ⅱ Pausar</button>
+
+    <div id="overlay">
+      <div id="menu">
+        <div class="label">OPERAÇÃO PRÉ-HISTÓRICA 3D</div>
+        <h1>DINOSSAUROS:<br><span>ÚLTIMA FUGA</span></h1>
+        <p>Sobreviva à ilha com seu tanque. Crie uma sala online ou entre usando o PIN de um amigo.</p>
+        <input id="name" maxlength="16" placeholder="Seu nome (opcional)">
+        <button id="create">CRIAR SALA ONLINE</button>
+        <input id="pin" maxlength="6" inputmode="numeric" placeholder="PIN da sala (6 dígitos)">
+        <button id="join">ENTRAR NA SALA</button>
+        <button class="secondary" id="solo">JOGAR OFFLINE</button>
+        <div class="controls">WASD / Setas: mover chassi · Mouse: girar torre · Clique / Espaço: atirar</div>
+        <div id="status">Pronto para jogar.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <!-- Script Principal -->
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
