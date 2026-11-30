@@ -1,4 +1,2 @@
-# dinossauros-multiplayer
-
-Realizando Alterações:
+# Dinossauros Multiplayer
 
